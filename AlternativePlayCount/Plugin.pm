@@ -845,6 +845,10 @@ sub _APCcommandCB {
 
 	if (Slim::Music::Import->stillScanning) {
 		main::DEBUGLOG && $log->is_debug && $log->debug('Access to APC table blocked until library scan is completed.');
+		if ($client) {
+			Slim::Utils::Timers::killTimers($client, \&markAsPlayed);
+			_clearPluginData($client, 'currentTrackURL', 'currentTrackURLmd5', 'currentTrackMBID', 'markedAsPlayed');
+		}
 		return;
 	}
 
@@ -1012,6 +1016,12 @@ sub _resumePlayCountTimer {
 
 sub markAsPlayed {
 	my ($client, $track) = @_;
+
+	# timer may fire after a scan has started. Skip play history and APC table
+	if (Slim::Music::Import->stillScanning) {
+		main::DEBUGLOG && $log->is_debug && $log->debug('Library scan in progress. Not marking track as played.');
+		return;
+	}
 
 	my $trackURL = $track->url;
 	my $trackURLmd5 = $track->urlmd5;
